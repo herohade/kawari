@@ -1,0 +1,7 @@
+# Check text files out with LF on every platform. The ?h= cache hashes are
+# computed from file contents, so a CRLF checkout produces hashes that do not
+# match what is committed and served.
+* text=auto eol=lf
+
+# Diff fixtures: line endings are part of what is being tested.
+tests/cases/** -text

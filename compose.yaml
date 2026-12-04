@@ -1,0 +1,21 @@
+name: kawari
+
+services:
+  kawari:
+    image: ghcr.io/herohade/kawari:latest
+    restart: unless-stopped
+    ports:
+      # Plain HTTP for the reverse proxy to connect to. Published on loopback
+      # by default, so only this machine can reach it. If the proxy runs on
+      # another machine or cannot reach the host's loopback, set KAWARI_BIND to
+      # one of the host's addresses, or to 0.0.0.0 for all of them.
+      - "${KAWARI_BIND:-127.0.0.1}:${KAWARI_PORT:-38080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m

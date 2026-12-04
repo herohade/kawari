@@ -1,0 +1,8 @@
+# Allowlist: the image is built from app/ and the nginx config, nothing else.
+*
+!app
+!docker/nginx.conf
+
+# In app/ but not used by the app itself (README logo, social preview image).
+app/logo.png
+app/social_card.jpg
