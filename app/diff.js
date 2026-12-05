@@ -8,6 +8,7 @@ export function escapeHtml(s) {
 
 export function normalizeLine(line, opts) {
   let s = line;
+  if (opts.case) s = s.toLowerCase();
   if (opts.quotes) s = s.replace(/["']/g, "'");
   if (opts.all) return s.replace(/\s+/g, "");
   if (opts.amount) return s.replace(/\s+/g, " ").trim();
@@ -136,31 +137,22 @@ export function patienceDiff(a, b, eq = (x, y) => x === y, keyFn = (x) => x) {
 export function getNormalizedReason(left, right, opts) {
   if (left === right) return null;
   const reasons = [];
-  // Check if whitespace is a factor:
-  // Normalise only quotes. If they still differ, whitespace must be involved.
+  // An ignored kind of difference is a factor if the lines still differ once
+  // every other ignored kind has been normalised away.
+  const differsWithout = (skipped) =>
+    normalizeLine(left, { ...opts, ...skipped }) !==
+    normalizeLine(right, { ...opts, ...skipped });
   if (
     (opts.trailing || opts.amount || opts.all) &&
-    normalizeLine(left, { quotes: opts.quotes }) !==
-      normalizeLine(right, { quotes: opts.quotes })
+    differsWithout({ trailing: false, amount: false, all: false })
   ) {
     reasons.push("whitespace");
   }
-  // Check if quotes are a factor:
-  // Normalise only whitespace. If they still differ, quotes must be involved.
-  if (
-    opts.quotes &&
-    normalizeLine(left, {
-      trailing: opts.trailing,
-      amount: opts.amount,
-      all: opts.all,
-    }) !==
-      normalizeLine(right, {
-        trailing: opts.trailing,
-        amount: opts.amount,
-        all: opts.all,
-      })
-  ) {
+  if (opts.quotes && differsWithout({ quotes: false })) {
     reasons.push("quotes");
+  }
+  if (opts.case && differsWithout({ case: false })) {
+    reasons.push("case");
   }
   return reasons.length ? reasons : null;
 }
@@ -174,6 +166,10 @@ export function lineSimilarity(a, b, opts = {}) {
     if (x === y) return true;
     let nx = x,
       ny = y;
+    if (opts.case) {
+      nx = nx.toLowerCase();
+      ny = ny.toLowerCase();
+    }
     if (opts.quotes) {
       nx = nx.replace(/["']/g, "'");
       ny = ny.replace(/["']/g, "'");
@@ -239,6 +235,10 @@ export function wordDiff(a, b, opts = {}) {
     if (x === y) return true;
     let nx = x,
       ny = y;
+    if (opts.case) {
+      nx = nx.toLowerCase();
+      ny = ny.toLowerCase();
+    }
     if (opts.quotes) {
       nx = nx.replace(/["']/g, "'");
       ny = ny.replace(/["']/g, "'");
@@ -293,7 +293,8 @@ function splitLines(text) {
 export function lineDiff(textA, textB, opts = {}) {
   const { lines: linesA, noNewline: origNoNewline } = splitLines(textA);
   const { lines: linesB, noNewline: modNoNewline } = splitLines(textB);
-  const hasNorm = opts.trailing || opts.amount || opts.all || opts.quotes;
+  const hasNorm =
+    opts.trailing || opts.amount || opts.all || opts.quotes || opts.case;
   const eq = hasNorm
     ? (x, y) => normalizeLine(x, opts) === normalizeLine(y, opts)
     : (x, y) => x === y;

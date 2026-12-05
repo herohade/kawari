@@ -1,5 +1,5 @@
-import { lineDiff } from "./diff.js?h=52ba9aad";
-import { detectDelimitedPair, gridDiff } from "./grid.js?h=611eb787";
+import { lineDiff } from "./diff.js?h=b5979ae7";
+import { detectDelimitedPair, gridDiff } from "./grid.js?h=22322d26";
 
 onmessage = (event) => {
   const { action, original, modified, options, mode = "auto" } = event.data;

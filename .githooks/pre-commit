@@ -52,6 +52,7 @@ REFERRING_FILES=(
     "app/app.js"
     "app/diff.worker.js"
     "app/sw-registration.js"
+    "app/grid.js"
 )
 
 # Check if oxipng is installed.
