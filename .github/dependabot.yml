@@ -1,0 +1,17 @@
+# At most two pull requests a month, opened on the 1st: one for the nginx base
+# image in the Dockerfile, one for all GitHub Actions together.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

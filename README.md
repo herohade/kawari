@@ -1,26 +1,17 @@
 <p align="center">
-    <img src="https://raw.githubusercontent.com/welpo/kawari/main/app/logo.png" width="120" alt="kawari logo: two overlapping documents, one green and one red, representing diff comparison">
+    <img src="./app/logo.png" width="120" alt="kawari logo: two overlapping documents, one green and one red, representing diff comparison">
 </p>
 <h1 align="center">kawari</h1>
-
-<p align="center">
-    <a href="#contributing">
-        <img src="https://img.shields.io/badge/PRs-welcome-0?style=flat-square&labelColor=202b2d&color=0d9488" alt="PRs welcome"></a>
-    <a href="https://diff.osc.garden">
-        <img src="https://img.shields.io/website?url=https%3A%2F%2Fdiff.osc.garden&style=flat-square&label=app&labelColor=202b2d&color=0d9488" alt="app status"></a>
-    <a href="#license">
-        <img src="https://img.shields.io/github/license/welpo/kawari?style=flat-square&labelColor=202b2d&color=0d9488" alt="License"></a>
-    <a href="https://github.com/welpo/git-sumi">
-        <img src="https://img.shields.io/badge/clean_commits-git--sumi-0?style=flat-square&labelColor=202b2d&color=0d9488" alt="Clean commits"></a>
-</p>
 
 <h3 align="center">Private diffs. Shareable URLs.</h3>
 
 A privacy-focused diff tool. Paste two texts, see what changed. No accounts, no tracking, works offline.
 
+This repository is a fork of [welpo/kawari](https://github.com/welpo/kawari).
+
 ## Features
 
-- No server; everything runs locally in the browser
+- Everything runs in the browser and the server only delivers the files
 - Share via URL: diffs are compressed and encoded in the URL
 - Works offline as an installable PWA
 - Spreadsheet grid comparison for TSV, CSV, and semicolon-separated data
@@ -35,14 +26,45 @@ A privacy-focused diff tool. Paste two texts, see what changed. No accounts, no 
   - <kbd>e</kbd>: edit (back to input)
   - <kbd>Shift</kbd>+click on collapsed section: expand/collapse all
 
-## Contributing
+## Hosting
 
-Please do! I'd appreciate bug reports, improvements (however minor), suggestions…
+The image is published at `ghcr.io/herohade/kawari`. It is nginx from the [`nginx-unprivileged`](https://github.com/nginx/docker-nginx-unprivileged) image serving the contents of [`app/`](./app/) over plain HTTP on port 8080.
+
+Put a reverse proxy with HTTPS in front of it and start it with [`compose.yaml`](./compose.yaml):
+
+```bash
+docker compose up -d
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KAWARI_PORT` | `38080` | Host port |
+| `KAWARI_BIND` | `127.0.0.1` | Host address the port is published on |
+
+Both variables are optional. By default only the host itself can reach the port. To let a reverse proxy on another machine reach it:
+
+```bash
+KAWARI_BIND=0.0.0.0 docker compose up -d
+```
+
+To build the image yourself:
+
+```bash
+docker build -t ghcr.io/herohade/kawari:latest --build-arg KAWARI_COMMIT=$(git rev-parse HEAD) .
+```
+
+### What is in the image
+
+- nginx from `nginx-unprivileged`, which runs as a non-root user and serves nothing but the files in [`app/`](./app/).
+- Strict security headers on every response, read-only requests only, and no request log ([`docker/nginx.conf`](./docker/nginx.conf)).
+- `compose.yaml` runs it with a read-only filesystem, no Linux capabilities and no privilege escalation.
+
+## Development
 
 The tool uses vanilla JavaScript, HTML, and CSS. To run locally:
 
-1. Clone the repository: `git clone https://github.com/welpo/kawari.git`
-2. Navigate to the app directory: `cd diff/app`
+1. Clone the repository
+2. Navigate to the app directory: `cd app`
 3. Start a local server: `python3 -m http.server`
 4. Visit `http://localhost:8000` in your browser
 
@@ -66,14 +88,14 @@ node --test tests/*.mjs
 - `patch.test.mjs`: verifies generated patches can be applied with `git apply`. Each test case in `tests/cases/` has an `original.txt` and `modified.txt`.
 - `normalization.test.mjs`: tests whitespace/quote normalization logic.
 - `grid.test.mjs`: delimited parsing, detection confidence, and grid cell classification.
+- `service-worker.test.mjs`: checks that every content hash matches its file.
 
-## Need help?
+To test the image:
 
-Something not working? Have an idea? Let me know!
-
-- Questions or ideas → [start a discussion](https://github.com/welpo/kawari/discussions)
-- Found a bug? → [report it here](https://github.com/welpo/kawari/issues/new?labels=bug)
-- Feature request? → [let me know](https://github.com/welpo/kawari/issues/new?labels=feature)
+```bash
+docker build -t kawari:check .
+sh docker/smoke-test.sh kawari:check
+```
 
 ## License
 

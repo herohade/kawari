@@ -1,5 +1,5 @@
 // GENERATED BLOCK: written by .githooks/pre-commit, do not edit by hand.
-const CACHE_NAME = 'kawari-23deddc2';
+const CACHE_NAME = 'kawari-9f02e676';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
