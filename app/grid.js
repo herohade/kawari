@@ -1,4 +1,4 @@
-import { getNormalizedReason, normalizeLine } from "./diff.js?h=52ba9aad";
+import { getNormalizedReason, normalizeLine } from "./diff.js?h=b5979ae7";
 
 export const DELIMITERS = ["\t", ",", ";"];
 

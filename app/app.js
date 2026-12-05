@@ -1,6 +1,7 @@
-import * as Diff from "./diff.js?h=52ba9aad";
+import * as Diff from "./diff.js?h=b5979ae7";
+import { showToast } from "./toast.js?h=91455106";
 
-const diffWorker = new Worker("./diff.worker.js?h=e7b50a1c", {
+const diffWorker = new Worker("./diff.worker.js?h=c62bacfe", {
   type: "module",
 });
 const originalInput = document.getElementById("original");
@@ -29,6 +30,14 @@ const ignoreTrailingCheckbox = document.getElementById("normTrailing");
 const ignoreAmountCheckbox = document.getElementById("normAmount");
 const ignoreAllCheckbox = document.getElementById("normAll");
 const ignoreQuotesCheckbox = document.getElementById("normQuotes");
+const ignoreCaseCheckbox = document.getElementById("normCase");
+const homeLink = document.getElementById("homeLink");
+const newBtn = document.getElementById("newBtn");
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsDialog = document.getElementById("settingsDialog");
+const settingsCloseBtn = document.getElementById("settingsCloseBtn");
+const keepInputsCheckbox = document.getElementById("settingKeepInputs");
+const urlHistoryCheckbox = document.getElementById("settingUrlHistory");
 const clearOriginalBtn = document.getElementById("clearOriginalBtn");
 const clearModifiedBtn = document.getElementById("clearModifiedBtn");
 const copyOriginalBtn = document.getElementById("copyOriginalBtn");
@@ -50,6 +59,12 @@ const NO_COLLAPSE_THRESHOLD = 42;
 const TRUNCATE_LEN = 40;
 const COPIED_TEXT_SHOWN_MS = 1500;
 const URL_WARN_THRESHOLD = 4000;
+const MIN_VISIBLE_DIFF_PX = 120;
+const NORM_REASON_LABELS = {
+  whitespace: "Whitespace",
+  quotes: "Quote type",
+  case: "Letter case",
+};
 const COPY_ICON =
   '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z"/></svg>';
 const CHECK_ICON =
@@ -71,7 +86,12 @@ let ignoreOptions = {
   amount: false,
   all: false,
   quotes: false,
+  case: false,
 };
+// Keep the text boxes visible next to the diff after comparing.
+let keepInputs = false;
+// Write each diff into the page address, and so into the browser history.
+let urlHistory = false;
 let currentView = "sbs";
 let currentChangeIndex = -1;
 let changeRows = [];
@@ -87,8 +107,12 @@ function applySettings() {
   ignoreAmountCheckbox.checked = ignoreOptions.amount;
   ignoreAllCheckbox.checked = ignoreOptions.all;
   ignoreQuotesCheckbox.checked = ignoreOptions.quotes;
+  ignoreCaseCheckbox.checked = ignoreOptions.case;
   ignoreTrailingCheckbox.disabled = ignoreOptions.all;
   ignoreAmountCheckbox.disabled = ignoreOptions.all;
+  keepInputsCheckbox.checked = keepInputs;
+  urlHistoryCheckbox.checked = urlHistory;
+  document.body.classList.toggle("keep-inputs", keepInputs);
   normalizeBtn.classList.toggle("has-active", hasActiveNormalization());
   unifiedBtn.classList.toggle("active", currentView === "unified");
   sideBySideBtn.classList.toggle("active", currentView === "sbs");
@@ -111,6 +135,10 @@ function loadSettings() {
     if (settings.view) currentView = settings.view;
     if (settings.ignore)
       ignoreOptions = { ...ignoreOptions, ...settings.ignore };
+    if (typeof settings.keepInputs === "boolean")
+      keepInputs = settings.keepInputs;
+    if (typeof settings.urlHistory === "boolean")
+      urlHistory = settings.urlHistory;
   } catch (e) {
     /* ignore */
   }
@@ -121,7 +149,8 @@ function hasActiveNormalization() {
     ignoreOptions.trailing ||
     ignoreOptions.amount ||
     ignoreOptions.all ||
-    ignoreOptions.quotes
+    ignoreOptions.quotes ||
+    ignoreOptions.case
   );
 }
 
@@ -160,6 +189,7 @@ async function loadFromUrl() {
     ignoreAmountCheckbox.checked = ignoreOptions.amount;
     ignoreAllCheckbox.checked = ignoreOptions.all;
     ignoreQuotesCheckbox.checked = ignoreOptions.quotes;
+    ignoreCaseCheckbox.checked = ignoreOptions.case;
     ignoreTrailingCheckbox.disabled = ignoreOptions.all;
     ignoreAmountCheckbox.disabled = ignoreOptions.all;
     normalizeBtn.classList.toggle("has-active", hasActiveNormalization());
@@ -178,18 +208,20 @@ async function loadFromUrl() {
       await runDiffWorker(a, b, ignoreOptions, v || "auto"),
     );
     setComputingState(false);
-    setViewerMode();
+    showDiff();
     rerender();
     updateStats();
     updateUrlWarning();
   } catch (e) {
     console.error("Failed to load diff from URL:", e);
     setComputingState(false);
+    showToast("This link could not be opened. It may be incomplete.", {
+      error: true,
+    });
   }
 }
 
-function updateUrlWarning() {
-  const len = location.href.length;
+function updateUrlWarning(len = location.href.length) {
   if (len > URL_WARN_THRESHOLD) {
     const kb = (len / 1024).toFixed(1);
     urlWarning.textContent = `URL is ${len.toLocaleString()} chars (${kb} KB)`;
@@ -214,6 +246,7 @@ function flagsToNormOpts(str) {
     amount: str.includes("a"),
     all: str.includes("w"),
     quotes: str.includes("q"),
+    case: str.includes("c"),
   };
 }
 
@@ -290,6 +323,47 @@ function setViewerMode() {
   changeList.open = false;
 }
 
+// Wipes both texts and the diff and returns to the empty input page.
+function startNew() {
+  originalInput.value = "";
+  modifiedInput.value = "";
+  diffView.innerHTML = "";
+  diffView.className = "diff";
+  changeSummary.classList.remove("visible");
+  changeSummarySplit.classList.remove("visible");
+  minimapCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+  if (location.search || location.hash) {
+    history.pushState(null, "", location.pathname);
+  } else if (history.state) {
+    history.replaceState(null, "", location.pathname);
+  }
+  loadFromUrl();
+  updateCompareBtn();
+  originalInput.focus();
+}
+
+function showDiff() {
+  if (!keepInputs) {
+    setViewerMode();
+    return;
+  }
+  document.body.classList.remove("viewer");
+  document.body.classList.add("editing");
+  diffView.scrollTop = 0;
+  changeList.open = false;
+}
+
+// With the text boxes kept open, the diff can end up below the visible area.
+// Scroll to it only then: if it is already on screen, the page stays put.
+function revealDiff() {
+  if (!keepInputs) return;
+  const wrapper = diffView.parentElement;
+  const visible = window.innerHeight - wrapper.getBoundingClientRect().top;
+  if (visible < MIN_VISIBLE_DIFF_PX) {
+    wrapper.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
 function rerender() {
   if (!currentDiff) return;
   if (contentMode === "grid") {
@@ -315,9 +389,7 @@ function renderSideBySide(diff) {
   const rows = [];
   function normTitle(reasons) {
     if (!reasons) return "";
-    const labels = reasons.map((r) =>
-      r === "whitespace" ? "Whitespace" : "Quote type",
-    );
+    const labels = reasons.map((r) => NORM_REASON_LABELS[r]);
     return ` title="${labels.join(" and ")} differs"`;
   }
   function addLine(d, isChange = false) {
@@ -560,9 +632,7 @@ function renderUnified(diff) {
   const marker = (char) => `<span class="marker">${char}</span>`;
   function normTitle(reasons) {
     if (!reasons) return "";
-    const labels = reasons.map((r) =>
-      r === "whitespace" ? "Whitespace" : "Quote type",
-    );
+    const labels = reasons.map((r) => NORM_REASON_LABELS[r]);
     return ` title="${labels.join(" and ")} differs"`;
   }
   function addLine(d, isChange = false) {
@@ -832,8 +902,8 @@ function updateStats() {
     (currentDiff.modNoNewline || false);
   const isIdentical =
     totalChanges === 0 && !eofDiffer && currentDiff.length > 0;
-  const leftLines = originalInput.value.split("\n").length;
-  const rightLines = modifiedInput.value.split("\n").length;
+  const leftLines = countLines(originalInput.value);
+  const rightLines = countLines(modifiedInput.value);
   if (isIdentical || currentDiff.length === 0) {
     downloadPatchBtn.disabled = true;
     downloadPatchBtn.setAttribute("aria-disabled", "true");
@@ -851,6 +921,7 @@ function updateStats() {
       else if (ignoreOptions.amount) reasons.push("extra spaces");
       else if (ignoreOptions.trailing) reasons.push("trailing whitespace");
       if (ignoreOptions.quotes) reasons.push("quote types");
+      if (ignoreOptions.case) reasons.push("letter case");
       const reasonText = reasons.join(" and ");
       changeSummary.innerHTML = `<div class="identical-msg">✔ The two texts are identical <span class="normalized-hint">(ignoring ${reasonText})</span></div>`;
     } else {
@@ -867,7 +938,7 @@ function updateStats() {
     const leftParts = [];
     const rightParts = [];
     const linesFull = (n) =>
-      `<span class="lines desktop-only"><span class="separator">•</span>${n} lines</span>`;
+      `<span class="lines desktop-only"><span class="separator">•</span>${n} ${n === 1 ? "line" : "lines"}</span>`;
     const linesShort = (n) => `<span class="lines mobile-only"> · ${n}L</span>`;
     leftParts.push(
       `<span class="pill del"><span class="label">−${dels + changes}<span class="desktop-only"> removed</span></span>${linesFull(leftLines)}${linesShort(leftLines)}</span>`,
@@ -879,6 +950,13 @@ function updateStats() {
     rightPills.innerHTML = rightParts.join("");
     updateStatsVisibility(true);
   }
+}
+
+// A final newline ends the last line; it does not start another one.
+function countLines(text) {
+  if (text === "") return 0;
+  const count = text.split("\n").length;
+  return text.endsWith("\n") ? count - 1 : count;
 }
 
 function updateGridStats(diff) {
@@ -928,18 +1006,27 @@ async function computeDiff() {
   try {
     applyDiffResponse(await runDiffWorker(a, b, ignoreOptions, "auto"));
   } catch (e) {
-    console.error("Diff failed:", e);
-    setComputingState(false);
+    reportDiffFailure(e);
     return;
   }
   setComputingState(false);
-  setViewerMode();
+  showDiff();
   rerender();
   updateStats();
+  revealDiff();
   await writeDiffUrl(true);
 }
 
-async function writeDiffUrl(push = false) {
+function reportDiffFailure(error) {
+  console.error("Diff failed:", error);
+  setComputingState(false);
+  showToast("Comparing failed. See the browser console for details.", {
+    error: true,
+  });
+}
+
+// The address of the current diff, relative to the site root.
+async function buildDiffUrl() {
   const a = originalInput.value,
     b = modifiedInput.value;
   const data = JSON.stringify({
@@ -951,10 +1038,32 @@ async function writeDiffUrl(push = false) {
   const encoded = toBase64Url(await compress(data));
   const flags = ignoreOptionsToFlags(ignoreOptions);
   const query = flags ? `?i=${flags}` : "";
-  const newUrl = query + "#" + encoded;
-  if (newUrl !== location.search + location.hash) {
-    const method = push ? "pushState" : "replaceState";
-    history[method](null, "", newUrl);
+  return location.pathname + query + "#" + encoded;
+}
+
+async function writeDiffUrl(push = false) {
+  if (!urlHistory) {
+    // Keep the texts out of the address and the browser history. One extra
+    // history entry with the bare address keeps the Back button working.
+    if (push && !history.state?.diff) {
+      history.pushState({ diff: true }, "", location.pathname);
+    } else if (location.search || location.hash) {
+      history.replaceState(history.state, "", location.pathname);
+    }
+    updateUrlWarning();
+    return;
+  }
+  try {
+    const newUrl = await buildDiffUrl();
+    if (newUrl !== location.pathname + location.search + location.hash) {
+      const method = push ? "pushState" : "replaceState";
+      history[method](null, "", newUrl);
+    }
+  } catch (e) {
+    console.error("Failed to write diff to URL:", e);
+    showToast("The diff could not be saved to the page address.", {
+      error: true,
+    });
   }
   updateUrlWarning();
 }
@@ -976,6 +1085,7 @@ function ignoreOptionsToFlags(opts) {
   if (opts.amount) s += "a";
   if (opts.all) s += "w";
   if (opts.quotes) s += "q";
+  if (opts.case) s += "c";
   return s;
 }
 
@@ -1015,8 +1125,29 @@ function setupDragDrop(textarea) {
   });
 }
 
+function clipboardFailureMessage() {
+  return window.isSecureContext
+    ? "Copying failed: the browser blocked access to the clipboard."
+    : "Copying needs HTTPS. This page was opened over plain HTTP.";
+}
+
 async function copyLink() {
-  await navigator.clipboard.writeText(location.href);
+  let link;
+  try {
+    link = new URL(await buildDiffUrl(), location.href).href;
+  } catch (e) {
+    console.error("Failed to build share link:", e);
+    showToast("The share link could not be created.", { error: true });
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch (e) {
+    console.error("Failed to copy share link:", e);
+    showToast(clipboardFailureMessage(), { error: true });
+    return;
+  }
+  updateUrlWarning(link.length);
   const originalHtml = copyLinkBtn.innerHTML;
   copyLinkBtn.innerHTML = CHECK_ICON + '<span class="btn-label">Copied!</span>';
   setTimeout(() => {
@@ -1085,6 +1216,7 @@ async function updateNormOpts() {
   ignoreOptions.amount = ignoreAmountCheckbox.checked;
   ignoreOptions.all = ignoreAllCheckbox.checked;
   ignoreOptions.quotes = ignoreQuotesCheckbox.checked;
+  ignoreOptions.case = ignoreCaseCheckbox.checked;
   ignoreTrailingCheckbox.disabled = ignoreOptions.all;
   ignoreAmountCheckbox.disabled = ignoreOptions.all;
   normalizeBtn.classList.toggle("has-active", hasActiveNormalization());
@@ -1102,8 +1234,7 @@ async function updateNormOpts() {
         ),
       );
     } catch (e) {
-      console.error("Diff failed:", e);
-      setComputingState(false);
+      reportDiffFailure(e);
       return;
     }
     setComputingState(false);
@@ -1113,11 +1244,30 @@ async function updateNormOpts() {
   }
 }
 
+async function updateAppSettings() {
+  const keepInputsChanged = keepInputs !== keepInputsCheckbox.checked;
+  keepInputs = keepInputsCheckbox.checked;
+  urlHistory = urlHistoryCheckbox.checked;
+  document.body.classList.toggle("keep-inputs", keepInputs);
+  saveSettings();
+  if (!currentDiff) return;
+  if (keepInputsChanged) {
+    showDiff();
+    requestAnimationFrame(renderMinimap);
+  }
+  await writeDiffUrl();
+}
+
 function saveSettings() {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ view: currentView, ignore: ignoreOptions }),
+      JSON.stringify({
+        view: currentView,
+        ignore: ignoreOptions,
+        keepInputs,
+        urlHistory,
+      }),
     );
   } catch (e) {
     /* ignore */
@@ -1168,8 +1318,7 @@ async function setContentMode(mode) {
       );
     }
   } catch (e) {
-    console.error("Diff failed:", e);
-    setComputingState(false);
+    reportDiffFailure(e);
     return;
   }
   setComputingState(false);
@@ -1181,7 +1330,13 @@ async function setContentMode(mode) {
 async function copySideText(side) {
   const text = side === "left" ? originalInput.value : modifiedInput.value;
   const btn = side === "left" ? copyOriginalBtn : copyModifiedBtn;
-  await navigator.clipboard.writeText(text);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    console.error("Failed to copy text:", e);
+    showToast(clipboardFailureMessage(), { error: true });
+    return;
+  }
   btn.innerHTML = CHECK_ICON + '<span class="btn-label">Copied!</span>';
   setTimeout(() => {
     btn.innerHTML = COPY_ICON + '<span class="btn-label">Copy</span>';
@@ -1240,11 +1395,14 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (canCompare()) computeDiff();
   }
-  if (!document.body.classList.contains("viewer")) return;
+  const isViewer = document.body.classList.contains("viewer");
+  const showsDiff =
+    isViewer || (document.body.classList.contains("editing") && currentDiff);
+  if (!showsDiff) return;
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   if (e.key === "j" || e.key === "n") goToChange(1);
   if (e.key === "k" || e.key === "p") goToChange(-1);
-  if (e.key === "e") setInputMode();
+  if (e.key === "e" && isViewer) setInputMode();
 });
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".dropdown-container")) {
@@ -1286,6 +1444,19 @@ ignoreTrailingCheckbox.addEventListener("change", updateNormOpts);
 ignoreAmountCheckbox.addEventListener("change", updateNormOpts);
 ignoreAllCheckbox.addEventListener("change", updateNormOpts);
 ignoreQuotesCheckbox.addEventListener("change", updateNormOpts);
+ignoreCaseCheckbox.addEventListener("change", updateNormOpts);
+homeLink.addEventListener("click", (e) => {
+  e.preventDefault();
+  startNew();
+});
+newBtn.addEventListener("click", startNew);
+settingsBtn.addEventListener("click", () => settingsDialog.showModal());
+settingsCloseBtn.addEventListener("click", () => settingsDialog.close());
+settingsDialog.addEventListener("click", (e) => {
+  if (e.target === settingsDialog) settingsDialog.close();
+});
+keepInputsCheckbox.addEventListener("change", updateAppSettings);
+urlHistoryCheckbox.addEventListener("change", updateAppSettings);
 clearOriginalBtn.addEventListener("click", () => {
   originalInput.value = "";
   updateCompareBtn();

@@ -18,7 +18,7 @@ This repository is a fork of [welpo/kawari](https://github.com/welpo/kawari).
 - Minimap: visual overview for navigating large diffs
 - Drag and drop files directly into the text areas
 - Download patch files compatible with `git apply`
-- Ignore options: whitespace, quote style (" vs ')
+- Ignore options: whitespace, quote style (" vs '), letter case
 - Keyboard shortcuts:
   - <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd>: compare texts
   - <kbd>j</kbd>/<kbd>n</kbd>: next change

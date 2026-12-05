@@ -1,9 +1,14 @@
 const VISIBLE_MS = 2900;
+const ERROR_VISIBLE_MS = 6000;
 
 const CHECK_ICON =
   '<svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>';
 
+const ERROR_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v7h-2V7zm0 9h2v2h-2v-2z"/></svg>';
+
 let toast = null;
+let iconSlot = null;
 let textSlot = null;
 let actionButton = null;
 let dismissButton = null;
@@ -16,9 +21,8 @@ function build() {
   toast.setAttribute("role", "status");
   toast.setAttribute("aria-live", "polite");
 
-  const iconSlot = document.createElement("span");
+  iconSlot = document.createElement("span");
   iconSlot.className = "toast-icon";
-  iconSlot.innerHTML = CHECK_ICON;
   textSlot = document.createElement("span");
   actionButton = document.createElement("button");
   actionButton.type = "button";
@@ -71,11 +75,15 @@ function hideToast() {
 
 export function showToast(
   message,
-  { actionLabel = "", onAction = null, duration = VISIBLE_MS } = {},
+  { actionLabel = "", onAction = null, duration, error = false } = {},
 ) {
   if (!toast) build();
+  if (duration === undefined) duration = error ? ERROR_VISIBLE_MS : VISIBLE_MS;
 
   const actionable = actionLabel && typeof onAction === "function";
+  iconSlot.innerHTML = error ? ERROR_ICON : CHECK_ICON;
+  toast.classList.toggle("toast-error", error);
+  toast.setAttribute("role", error ? "alert" : "status");
   textSlot.textContent = message;
   actionHandler = actionable ? onAction : null;
   actionButton.textContent = actionLabel;

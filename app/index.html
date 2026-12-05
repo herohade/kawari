@@ -36,18 +36,22 @@
   ">
 
   <title>kawari · Private diffs. Shareable URLs.</title>
-  <link rel="stylesheet" href="styles.css?h=f4d93092">
+  <link rel="stylesheet" href="styles.css?h=906bfcdb">
 </head>
 <body>
   <div class="content-container">
     <header>
-      <h1><ruby>かわり<rt>kawari</rt></ruby></h1>
+      <h1><a href="./" id="homeLink" class="home-link" title="Start a new comparison"><ruby>かわり<rt>kawari</rt></ruby></a></h1>
       <p>Private diffs. Shareable URLs.</p>
       <nav class="toolbar" aria-label="Diff tools">
         <div class="toolbar-group toolbar-group-edit">
           <button id="editBtn" class="btn-secondary glass">
             <svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.013 1.427a1.75 1.75 0 012.474 0l1.086 1.086a1.75 1.75 0 010 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 01-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61zm1.414 1.06a.25.25 0 00-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 000-.354l-1.086-1.086zM11.189 6.25L9.75 4.81l-6.286 6.287a.25.25 0 00-.064.108l-.558 1.953 1.953-.558a.25.25 0 00.108-.064l6.286-6.286z"/></svg>
             <span class="btn-label">Edit</span>
+          </button>
+          <button id="newBtn" class="btn-secondary glass" title="Start a new comparison">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.75 2a.75.75 0 01.75.75V7h4.25a.75.75 0 010 1.5H8.5v4.25a.75.75 0 01-1.5 0V8.5H2.75a.75.75 0 010-1.5H7V2.75A.75.75 0 017.75 2z"/></svg>
+            <span class="btn-label">New</span>
           </button>
         </div>
         <div class="toolbar-group toolbar-group-view">
@@ -70,6 +74,7 @@
               <label><input type="checkbox" id="normAmount"> Extra spaces</label>
               <label><input type="checkbox" id="normAll"> All whitespace</label>
               <label><input type="checkbox" id="normQuotes"> Quote type (" vs ')</label>
+              <label><input type="checkbox" id="normCase"> Letter case (A vs a)</label>
             </div>
           </div>
         </div>
@@ -161,10 +166,28 @@
       </div>
     </div>
     <footer class="app-footer">
-      <p><span>Made with <span class="heart">♥</span> by <a href="https://osc.garden" rel="author">Óscar</a></span><span class="separator">•</span><a href="https://github.com/herohade/kawari" rel="source">View source code</a><span class="separator">•</span><a href="https://github.com/herohade/kawari/commit/%%COMMIT%%">%%COMMIT%%</a></p>
+      <p><button type="button" id="settingsBtn" class="footer-btn" aria-haspopup="dialog">Settings</button><span class="separator">•</span><a href="https://github.com/herohade/kawari" rel="source">View source code</a><span class="separator">•</span><a href="https://github.com/herohade/kawari/commit/%%COMMIT%%">%%COMMIT%%</a></p>
     </footer>
   </div>
-  <script type="module" src="app.js?h=a4c3f98c"></script>
-  <script type="module" src="sw-registration.js?h=e8087479"></script>
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">Settings</h2>
+    <label class="setting">
+      <input type="checkbox" id="settingKeepInputs">
+      <span>
+        <span class="setting-name">Keep the text boxes open after comparing</span>
+        <span class="setting-hint">The diff appears below them, so you can edit and compare again without pressing Edit.</span>
+      </span>
+    </label>
+    <label class="setting">
+      <input type="checkbox" id="settingUrlHistory">
+      <span>
+        <span class="setting-name">Keep each diff in the page address</span>
+        <span class="setting-hint">The page can then be reloaded or bookmarked, but both texts end up in your browser history. When off, a link is only created when you press Share.</span>
+      </span>
+    </label>
+    <button type="button" id="settingsCloseBtn" class="settings-close">Done</button>
+  </dialog>
+  <script type="module" src="app.js?h=9b01e49f"></script>
+  <script type="module" src="sw-registration.js?h=3391ebad"></script>
 </body>
 </html>

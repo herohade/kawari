@@ -28,6 +28,7 @@ const REFERRING_FILES = [
   'app.js',
   'diff.worker.js',
   'sw-registration.js',
+  'grid.js',
 ];
 
 const appPath = (name) => fileURLToPath(new URL(`../app/${name}`, import.meta.url));

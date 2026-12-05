@@ -1,16 +1,16 @@
 // GENERATED BLOCK: written by .githooks/pre-commit, do not edit by hand.
-const CACHE_NAME = 'kawari-9f02e676';
+const CACHE_NAME = 'kawari-830d3fb0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './diff.js?h=52ba9aad',
-  './grid.js?h=611eb787',
-  './toast.js?h=9e676138',
-  './styles.css?h=f4d93092',
+  './diff.js?h=b5979ae7',
+  './grid.js?h=22322d26',
+  './toast.js?h=91455106',
+  './styles.css?h=906bfcdb',
   './manifest.json?h=2c311878',
-  './diff.worker.js?h=e7b50a1c',
-  './sw-registration.js?h=e8087479',
-  './app.js?h=a4c3f98c',
+  './diff.worker.js?h=c62bacfe',
+  './sw-registration.js?h=3391ebad',
+  './app.js?h=9b01e49f',
   './icon-192x192.png',
   './icon-512x512.png',
   './apple-touch-icon.png',
